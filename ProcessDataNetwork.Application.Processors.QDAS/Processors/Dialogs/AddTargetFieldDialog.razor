@@ -1,0 +1,62 @@
+﻿@using MudBlazor
+@using ProcessDataNetwork.Application.Processors.QDAS.Configuration.Enums
+@using ProcessDataNetwork.Application.Processors.QDAS.MetaData.Model
+<MudDialog>
+    <DialogContent>
+        <MudStack>
+            <MudSelect T="QDasTargetScope" Label="Target field scope" @bind-Value="_selectedScope" Dense="true"
+                Margin="Margin.Dense" Variant="Variant.Outlined">
+                @foreach (var scope in Enum.GetValues<QDasTargetScope>())
+                {
+                    <MudSelectItem Value="scope">
+                        <div class="d-flex align-center gap-2">
+                            <MudIcon Icon="@GetScopeIcon(scope)" Size="Size.Small" />
+                            @scope
+                        </div>
+                    </MudSelectItem>
+                }
+            </MudSelect>
+            <MudSelect T="QDasTargetFieldInfo" Label="Target field" @bind-Value="_selected" Dense="true"
+                Margin="Margin.Dense" Variant="Variant.Outlined">
+                @foreach (var field in FilteredFields)
+                {
+                    <MudSelectItem Value="field">
+                        <div class="d-flex align-center gap-2">
+                            <MudIcon Icon="@GetValueTypeIcon(field.ValueType)" Size="Size.Small" />
+                            <div class="d-flex align-center gap-2"><b>@field.KField</b>@field.QDasDescription
+                            </div>
+                            @if (field.IsRequired)
+                            {
+                                <MudChip T="string" Color="Color.Error" Size="Size.Small">
+                                    Required</MudChip>
+                            }
+                            @if (field.IsCatalogField)
+                            {
+                                <MudChip T="string" Color="Color.Info" Size="Size.Small">Catalog
+                                </MudChip>
+                            }
+                            @if (field.IsInternallyMapped)
+                            {
+                                <MudChip T="string" Color="Color.Warning" Size="Size.Small">Internal
+                                </MudChip>
+                            }
+                        </div>
+                    </MudSelectItem>
+                }
+            </MudSelect>
+
+            @if (!string.IsNullOrWhiteSpace(_selected?.InternalDescription))
+            {
+                <MudText Typo="Typo.caption">
+                    Internal: @_selected?.InternalDescription
+                </MudText>
+            }
+        </MudStack>
+
+    </DialogContent>
+
+    <DialogActions>
+        <MudButton Color="Color.Info" Class="button-small" Disabled="@(_selected is null)" OnClick="Add">Add</MudButton>
+        <MudButton Color="Color.Primary" Class="button-small" OnClick="Cancel">Cancel</MudButton>
+    </DialogActions>
+</MudDialog>

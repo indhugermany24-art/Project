@@ -1,0 +1,254 @@
+﻿@using MudBlazor
+@using ProcessDataNetwork.Application.Processors.QDAS.Configuration.Enums
+@using ProcessDataNetwork.Application.Processors.QDAS.Enums
+@using ProcessDataNetwork.Application.Processors.QDAS.MetaData.Model.Profiles
+@using MaterialSymbols = MudBlazor.FontIcons.MaterialSymbols;
+@inherits ProcessDataNetwork.Core.UI.BaseProcessorConfigPanel<QDasDistributorOptions>
+
+<div Class="d-flex flex-row flex-grow-1 px-4 pt-4 gap-2 align-center justify-space-between">
+    <div>
+        <MudText Typo="Typo.body1">QDAS Distributor Configuration</MudText>
+    </div>
+    <div class="d-flex flex-row align-center gap-2">
+        <div class="d-flex flex-row align-center gap-2">
+        <MudText Typo="Typo.body2">Run mode</MudText>
+        <MudToggleGroup T="QdasDistributorRunMode" Value="Options.QdasDistributorRunMode" ValueChanged="@DryRunModeChanged" Outlined="true" Delimiters="true" Size="Size.Small" Color="Color.Info" Style="width: 20rem">
+            <MudToggleItem Value="QdasDistributorRunMode.Test" />
+            <MudToggleItem Value="QdasDistributorRunMode.CMM" />
+            <MudToggleItem Value="QdasDistributorRunMode.QDAS" />
+        </MudToggleGroup>
+        </div>
+        <div class="d-flex flex-row align-center gap-2">
+        <MudIconButton Icon="@MaterialSymbols.Outlined.Info" Size="Size.Small" OnClick="ToggleRunModeInfoPopover" />
+            <MudPopover Open="@openRunModeInfoPopover" AnchorOrigin="Origin.BottomLeft" TransformOrigin="Origin.TopRight">
+            <MudPaper Class="pa-3" Elevation="3" Style="max-width: 300px;">
+                <MudList T="string" Dense="true">
+                    <MudListItem><b>Test</b> – Do not run against QDAS API</MudListItem>
+                    <MudListItem><b>CMM</b> – Push .dfq-file to file share</MudListItem>
+                    <MudListItem><b>QDAS</b> – Send to QDAS</MudListItem>
+                </MudList>
+            </MudPaper>
+        </MudPopover>
+        </div>
+    </div>
+</div>
+
+<div Class="d-flex flex-column px-4 pt-4 gap-2">
+    <MudText Typo="Typo.body1">Part Grouping Key</MudText>
+    <div Class="d-flex flex-row align-center gap-2">
+
+        <div Class="form-element">
+            <MudSelect T="string" Margin="Margin.Dense" Dense="true" Label="Select part grouping key"
+                Variant="Variant.Outlined" @bind-Value="_selectedKey">
+                @foreach (var source in AvailableSourceFields.ExceptBy(Options.MappingProfile.PartGroupingKeys, x =>
+                                x.Path))
+                {
+                    <MudSelectItem Value="@source.Path">@source.Label</MudSelectItem>
+                }
+            </MudSelect>
+        </div>
+        <div>
+            <MudIconButton Icon="@MaterialSymbols.Outlined.Add" OnClick="AddKey" Size="Size.Small" Color="Color.Primary"
+                Disabled="@string.IsNullOrWhiteSpace(_selectedKey)">
+            </MudIconButton>
+        </div>
+    </div>
+    <div>
+        @foreach (var key in Options.MappingProfile.PartGroupingKeys)
+        {
+            <MudChip T="string" Color="Color.Secondary" OnClose="() => RemoveKey(key)"
+                CloseIcon="@MaterialSymbols.Outlined.Close">
+                @key
+            </MudChip>
+        }
+    </div>
+</div>
+<MudDivider DividerType="DividerType.Middle" />
+
+<div Class="d-flex flex-column px-4 pt-4">
+    <MudText Typo="Typo.body1">Profile selection</MudText>
+
+    <div Class="d-flex flex-row gap-2 align-center pt-2">
+        <div class="form-element d-flex flex-row gap-2 align-center">
+            <MudSelect T="QDasMappingProfileTemplate" @bind-Value="_selectedProfile" Margin="Margin.Dense" Dense="true"
+                Variant="Variant.Outlined" Label="Select predefined profile...">
+                @foreach (var profile in ProfileTemplates)
+                {
+                    <MudSelectItem Value="@profile">@profile.Name</MudSelectItem>
+                }
+            </MudSelect>
+        </div>
+
+        <div>
+            <MudIconButton Class="button" Size="Size.Small" Color="Color.Primary" OnClick="ApplySelectedProfile"
+                Disabled="@(_selectedProfile is null)" Icon="@MaterialSymbols.Outlined.Check">
+            </MudIconButton>
+        </div>
+    </div>
+    <div>
+        <MudTooltip Text="@_selectedProfile?.Description">
+            <MudIconButton Icon="@MaterialSymbols.Outlined.Info" Size="Size.Small"
+                Disabled="@(_selectedProfile is null)" />
+        </MudTooltip>
+    </div>
+</div>
+
+
+<div Class="d-flex flex-row px-4 pt-4 gap-2 justify-space-between align-center">
+    <div Class="d-flex flex-row align-center gap-2">
+        <MudText Typo="Typo.body1">Field mapping</MudText>
+        <MudIconButton Class="button" OnClick="OpenAddTargetFieldDialog" Size="Size.Small"
+            Icon="@MaterialSymbols.Outlined.Add" Color="Color.Primary">
+        </MudIconButton>
+    </div>
+    <div>
+        <MudTooltip Text="Resets all mappings to the default fields.">
+            <MudButton Class="button" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Info"
+                OnClick="ResetToDefaults">
+                Set default fields
+            </MudButton>
+        </MudTooltip>
+        <MudTooltip Text="Clears all mappings except for required and internal fields.">
+            <MudButton Class="button" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Error"
+                OnClick="ClearAllMappings">
+                Clear mappings
+            </MudButton>
+        </MudTooltip>
+    </div>
+</div>
+
+<MudStack Spacing="1" Class="mb-2">
+    @foreach (var mapping in Options.MappingProfile.Mappings.OrderBy(m => m.TargetKField))
+    {
+        var target = TargetMap[mapping.TargetKField];
+        var isRequired = RequiredKFields.Contains(mapping.TargetKField);
+        var isCatalog = CatalogKFields.Contains(mapping.TargetKField);
+        var isInternal = InternalKFields.Contains(mapping.TargetKField);
+
+        <MudPaper Class="d-flex pa-2 mx-2 mb-1" Style="@GetRowStyle(mapping, isInternal)" Elevation="0">
+            <MudStack Row="true" Style="width: 50%" AlignItems="AlignItems.Center">
+                <div class="d-flex flex-row gap-2 align-center">
+                    <MudTooltip Text="@target.ValueType.ToString()">
+                        @GetValueTypeIcon(target.ValueType)
+                    </MudTooltip>
+                    <MudText Typo="Typo.body2" Class="d-flex align-center gap-2">
+                        <b>@target.KField</b>@target.QDasDescription
+                    </MudText>
+                </div>
+                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="0">
+                    @switch (target.TargetScope)
+                    {
+                        case QDasTargetScope.Part:
+                            <MudChip T="string" Color="Color.Dark" Variant="Variant.Outlined" Size="Size.Small"
+                                Icon="@MaterialSymbols.Outlined.Extension">
+                                Part
+                            </MudChip>
+                            break;
+                        case QDasTargetScope.Characteristic:
+                            <MudChip T="string" Color="Color.Dark" Variant="Variant.Outlined" Size="Size.Small"
+                                Icon="@MaterialSymbols.Outlined.Tune">
+                                Characteristic
+                            </MudChip>
+                            break;
+                        case QDasTargetScope.Measurement:
+                            <MudChip T="string" Color="Color.Dark" Variant="Variant.Outlined" Size="Size.Small"
+                                Icon="@MaterialSymbols.Outlined.Straighten">
+                                Measurement
+                            </MudChip>
+                            break;
+                    }
+
+                    @if (isRequired)
+                    {
+                        <MudChip T="string" Color="Color.Error" Variant="Variant.Outlined" Size="Size.Small">
+                            Required
+                        </MudChip>
+                    }
+
+                    @if (isCatalog)
+                    {
+                        <MudChip T="string" Color="Color.Info" Variant="Variant.Outlined" Size="Size.Small">
+                            Catalog
+                        </MudChip>
+                    }
+
+                    @if (isInternal)
+                    {
+                        <MudChip T="string" Color="Color.Warning" Variant="Variant.Outlined" Size="Size.Small">
+                            Internal
+                        </MudChip>
+                    }
+                </MudStack>
+            </MudStack>
+            <MudStack Row="true" Style="width: 50%" AlignItems="AlignItems.Center">
+                <MudStack Row="true" Style="width: 95%" AlignItems="AlignItems.Center">
+
+                    <MudIcon Icon="@MaterialSymbols.Outlined.ArrowLeft" />
+                    @if (isInternal)
+                    {
+                        <MudTooltip Text="This field is internally mapped and cannot be changed.">
+                            <MudIconButton Icon="@MaterialSymbols.Outlined.Lock" Color="Color.Default" Size="Size.Small" />
+                        </MudTooltip>
+                    }
+                    @if (isRequired)
+                    {
+                        <MudTooltip Text="This field is required and needs to be filled.">
+                            <MudIconButton Icon="@MaterialSymbols.Outlined.LabelImportant" Color="Color.Default"
+                                Size="Size.Small" />
+                        </MudTooltip>
+                    }
+                    @if (!isInternal && !isRequired)
+                    {
+                        <MudIcon Size="Size.Small" />
+                    }
+
+                    @if (isInternal)
+                    {
+                        <MudText Typo="Typo.body2" Color="Color.Secondary">
+                            @(
+                                                _metadata?.InternalMappedTargetFields
+                                                .FirstOrDefault(f => f.KField == mapping.TargetKField)
+                                                ?.InternalDescription ?? "Internally mapped"
+                                                )
+                        </MudText>
+                    }
+                    else
+                    {
+                        <MudSelect T="string" Margin="Margin.Dense" Dense="true" Variant="Variant.Text"
+                            Placeholder="Select source field" Value="mapping.SourcePath"
+                            ValueChanged="(val) => UpdateSourcePath(mapping, val)" Style="min-width: 250px;"
+                            Disabled="@isInternal">
+                            @foreach (var source in AvailableSourceFields)
+                            {
+                                <MudSelectItem Value="@source.Path">@source.Label</MudSelectItem>
+                            }
+                        </MudSelect>
+                    }
+
+                </MudStack>
+                <MudStack Row="true" Style="width: 5%" AlignItems="AlignItems.Center">
+                    @if (!isRequired && !isInternal)
+                    {
+                        <MudTooltip Text="Remove mapping">
+                            <MudIconButton Icon="@MaterialSymbols.Outlined.Delete" Color="Color.Default" Size="Size.Small"
+                                OnClick="() => RemoveMapping(mapping)" />
+                        </MudTooltip>
+                    }
+                </MudStack>
+            </MudStack>
+        </MudPaper>
+    }
+
+    @if (Options.MappingProfile.Mappings.Any(x => x.IsCatalogValue))
+    {
+        <MudAlert Severity="Severity.Info" Variant="Variant.Text" Elevation="0" Class="mx-2 mb-1"
+            ContentAlignment="HorizontalAlignment.Center">
+            <MudText Typo="Typo.body2">
+                <b>Catalog</b> items must be created in QDAS prior to use.
+            </MudText>
+        </MudAlert>
+    }
+</MudStack>
+<MudFab Class="button button-fab-validate-configuration" Color="Color.Success" OnClick="ValidateMappings"
+    StartIcon="@MaterialSymbols.Outlined.VerifiedUser" Label="Validate configuration">
+</MudFab>

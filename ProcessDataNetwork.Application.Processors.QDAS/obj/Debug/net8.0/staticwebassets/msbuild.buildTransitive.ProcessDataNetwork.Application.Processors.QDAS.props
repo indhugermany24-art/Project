@@ -1,0 +1,3 @@
+﻿<Project>
+  <Import Project="..\buildMultiTargeting\ProcessDataNetwork.Application.Processors.QDAS.props" />
+</Project>
